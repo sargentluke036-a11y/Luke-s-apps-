@@ -1,0 +1,27 @@
+<resources>
+    <string name="app_name">GigLedger</string>
+    <string name="tagline">Track real gigs. Share payment requests.</string>
+    <string name="auth_subtitle">Organize side-hustle jobs, track income goals, and share clear payment requests featuring your Venmo handle or preferred payout tag.</string>
+    <string name="auth_disclosure">GigLedger does not generate money automatically, access bank accounts, or process payments. Clients pay you directly in their chosen app.</string>
+    <string name="sign_in_google">Sign in with Google</string>
+    <string name="nav_overview">Overview</string>
+    <string name="nav_gigs">Gigs</string>
+    <string name="nav_services">Services</string>
+    <string name="nav_payout">Payout</string>
+    <string name="cd_brand_logo">GigLedger emblem</string>
+    <string name="cd_add_gig">Add new gig</string>
+    <string name="cd_add_service">Add new service</string>
+    <string name="cd_share_request">Share payment request</string>
+    <string name="cd_copy_request">Copy payment request</string>
+    <string name="cd_mark_paid">Mark gig as paid</string>
+    <string name="cd_edit_item">Edit item</string>
+    <string name="cd_delete_item">Delete item</string>
+    <string name="cd_close_sheet">Close</string>
+    <string name="cd_auth_hero">Illustration of organized invoices and earnings tracking</string>
+    <string name="cd_banner_bg">Decorative emerald curve backdrop</string>
+    <string name="cd_sign_out">Sign out</string>
+    <string name="error_generic">Something went wrong. Please try again.</string>
+    <string name="msg_copied">Payment request copied</string>
+    <string name="msg_saved">Saved to cloud</string>
+    <string name="msg_deleted">Entry removed</string>
+</resources>

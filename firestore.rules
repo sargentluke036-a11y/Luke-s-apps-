@@ -1,0 +1,165 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isValidCategory(category) {
+      return category in ['ERRANDS', 'YARD_WORK', 'TUTORING', 'FREELANCE', 'RESALE', 'HANDYMAN', 'DELIVERY', 'OTHER'];
+    }
+
+    function isValidGigStatus(status) {
+      return status in ['DRAFT', 'REQUESTED', 'PAID'];
+    }
+
+    function isValidPayoutPlatform(platform) {
+      return platform in ['Venmo', 'Cash App', 'PayPal', 'Zelle', 'Other'];
+    }
+
+    function isValidBillingUnit(unit) {
+      return unit in ['FLAT', 'HOURLY', 'ITEM'];
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.userId == userId &&
+        data.displayName is string && data.displayName.size() <= 60 &&
+        data.payoutHandle is string && data.payoutHandle.size() <= 40 &&
+        data.payoutPlatform is string && isValidPayoutPlatform(data.payoutPlatform) &&
+        data.weeklyGoalCents is int && data.weeklyGoalCents >= 100 && data.weeklyGoalCents <= 100000000 &&
+        data.defaultNote is string && data.defaultNote.size() <= 200 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidGig(data, userId) {
+      return data.userId == userId &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 80 &&
+        data.clientName is string && data.clientName.size() >= 1 && data.clientName.size() <= 60 &&
+        data.category is string && isValidCategory(data.category) &&
+        data.amountCents is int && data.amountCents >= 1 && data.amountCents <= 100000000 &&
+        data.hoursWorked is number && data.hoursWorked >= 0 && data.hoursWorked <= 500 &&
+        data.status is string && isValidGigStatus(data.status) &&
+        data.notes is string && data.notes.size() <= 400 &&
+        (!('requestedAt' in data) || isValidTimestamp(data.requestedAt)) &&
+        (!('paidAt' in data) || isValidTimestamp(data.paidAt)) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidService(data, userId) {
+      return data.userId == userId &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 60 &&
+        data.category is string && isValidCategory(data.category) &&
+        data.rateCents is int && data.rateCents >= 100 && data.rateCents <= 100000000 &&
+        data.billingUnit is string && isValidBillingUnit(data.billingUnit) &&
+        data.description is string && data.description.size() <= 240 &&
+        data.estimatedMinutes is int && data.estimatedMinutes >= 5 && data.estimatedMinutes <= 1440 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+        isValidId(userId) &&
+        incoming().keys().hasAll(['userId', 'displayName', 'payoutHandle', 'payoutPlatform', 'weeklyGoalCents', 'defaultNote', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'displayName', 'payoutHandle', 'payoutPlatform', 'weeklyGoalCents', 'defaultNote', 'createdAt', 'updatedAt']) &&
+        isValidUserProfile(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'payoutHandle', 'payoutPlatform', 'weeklyGoalCents', 'defaultNote', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /gigs/{gigId} {
+        allow get: if isOwner(userId) && isValidId(gigId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+          isValidId(gigId) &&
+          incoming().keys().hasAll(['userId', 'title', 'clientName', 'category', 'amountCents', 'hoursWorked', 'status', 'notes', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'title', 'clientName', 'category', 'amountCents', 'hoursWorked', 'status', 'notes', 'requestedAt', 'paidAt', 'createdAt', 'updatedAt']) &&
+          incoming().status in ['DRAFT', 'REQUESTED'] &&
+          !('paidAt' in incoming()) &&
+          isValidGig(incoming(), userId);
+
+        // Terminal state lock: once status == 'PAID', no further updates allowed
+        allow update: if isOwner(userId) &&
+          isValidId(gigId) &&
+          isValidGig(incoming(), userId) &&
+          existing().status != 'PAID' &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          (
+            // Action 1: Edit details while DRAFT or REQUESTED
+            (incoming().status == existing().status &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['title', 'clientName', 'category', 'amountCents', 'hoursWorked', 'notes', 'updatedAt'])) ||
+            // Action 2: Mark as REQUESTED
+            (existing().status == 'DRAFT' && incoming().status == 'REQUESTED' &&
+              'requestedAt' in incoming() &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['status', 'requestedAt', 'updatedAt'])) ||
+            // Action 3: Mark as PAID (terminal)
+            (existing().status in ['DRAFT', 'REQUESTED'] && incoming().status == 'PAID' &&
+              'paidAt' in incoming() &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['status', 'paidAt', 'updatedAt']))
+          );
+
+        allow delete: if isOwner(userId) && isValidId(gigId);
+      }
+
+      match /services/{serviceId} {
+        allow get: if isOwner(userId) && isValidId(serviceId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+          isValidId(serviceId) &&
+          incoming().keys().hasAll(['userId', 'title', 'category', 'rateCents', 'billingUnit', 'description', 'estimatedMinutes', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'title', 'category', 'rateCents', 'billingUnit', 'description', 'estimatedMinutes', 'createdAt', 'updatedAt']) &&
+          isValidService(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+          isValidId(serviceId) &&
+          isValidService(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'category', 'rateCents', 'billingUnit', 'description', 'estimatedMinutes', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(serviceId);
+      }
+    }
+  }
+}

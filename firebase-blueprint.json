@@ -1,0 +1,171 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user settings including weekly earnings goal and plain-text payout handle for sharing payment requests.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "User display name shown on shared invoices."
+        },
+        "payoutHandle": {
+          "type": "string",
+          "description": "Plain-text payout handle (e.g., @alex-m). Never a password or credential."
+        },
+        "payoutPlatform": {
+          "type": "string",
+          "enum": ["Venmo", "Cash App", "PayPal", "Zelle", "Other"],
+          "description": "Preferred platform label for shared payment requests."
+        },
+        "weeklyGoalCents": {
+          "type": "integer",
+          "description": "Weekly side-hustle earnings goal in cents (100 to 100000000)."
+        },
+        "defaultNote": {
+          "type": "string",
+          "description": "Optional default thank-you note included in shared payment requests."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "displayName", "payoutHandle", "payoutPlatform", "weeklyGoalCents", "defaultNote", "createdAt", "updatedAt"]
+    },
+    "Gig": {
+      "title": "Gig",
+      "description": "A logged side-hustle job and corresponding payment request status.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "title": {
+          "type": "string",
+          "description": "Short job description."
+        },
+        "clientName": {
+          "type": "string",
+          "description": "Client or customer name."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["ERRANDS", "YARD_WORK", "TUTORING", "FREELANCE", "RESALE", "HANDYMAN", "DELIVERY", "OTHER"],
+          "description": "Gig category identifier."
+        },
+        "amountCents": {
+          "type": "integer",
+          "description": "Total payment amount in cents (1 to 100000000)."
+        },
+        "hoursWorked": {
+          "type": "number",
+          "description": "Hours spent on the job (0 to 500)."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["DRAFT", "REQUESTED", "PAID"],
+          "description": "Lifecycle status of the payment request. PAID is terminal."
+        },
+        "notes": {
+          "type": "string",
+          "description": "Optional notes or line-item details."
+        },
+        "requestedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Optional server timestamp when marked requested."
+        },
+        "paidAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Optional server timestamp when marked paid."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "title", "clientName", "category", "amountCents", "hoursWorked", "status", "notes", "createdAt", "updatedAt"]
+    },
+    "ServiceOffering": {
+      "title": "ServiceOffering",
+      "description": "Reusable service card and rate template for quick invoicing and goal planning.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "title": {
+          "type": "string",
+          "description": "Service title."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["ERRANDS", "YARD_WORK", "TUTORING", "FREELANCE", "RESALE", "HANDYMAN", "DELIVERY", "OTHER"],
+          "description": "Service category identifier."
+        },
+        "rateCents": {
+          "type": "integer",
+          "description": "Standard rate in cents (100 to 100000000)."
+        },
+        "billingUnit": {
+          "type": "string",
+          "enum": ["FLAT", "HOURLY", "ITEM"],
+          "description": "How the service is billed."
+        },
+        "description": {
+          "type": "string",
+          "description": "Short summary of what is included."
+        },
+        "estimatedMinutes": {
+          "type": "integer",
+          "description": "Estimated duration in minutes (5 to 1440)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "title", "category", "rateCents", "billingUnit", "description", "estimatedMinutes", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user settings and payout handle profile scoped to owner UID."
+    },
+    "/users/{userId}/gigs/{gigId}": {
+      "schema": { "$ref": "#/entities/Gig" },
+      "description": "User-owned side-hustle gigs and payment request records."
+    },
+    "/users/{userId}/services/{serviceId}": {
+      "schema": { "$ref": "#/entities/ServiceOffering" },
+      "description": "User-owned reusable service offerings and standard rates."
+    }
+  }
+}
